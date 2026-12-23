@@ -1,0 +1,245 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marker document granting Firebase Admin privileges to a verified UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "label", "createdAt"]
+    },
+    "Recommendation": {
+      "title": "Recommendation",
+      "description": "Daily Indian stock market recommendation call (NSE/BSE) with target, stop-loss, and outcome tracking.",
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9&\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "exchange": {
+          "type": "string",
+          "enum": ["NSE", "BSE"]
+        },
+        "sector": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "action": {
+          "type": "string",
+          "enum": ["BUY", "SELL"]
+        },
+        "horizon": {
+          "type": "string",
+          "enum": ["INTRADAY", "SWING", "POSITIONAL"]
+        },
+        "entryPrice": {
+          "type": "number"
+        },
+        "targetPrice": {
+          "type": "number"
+        },
+        "stopLoss": {
+          "type": "number"
+        },
+        "currentPrice": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "SUCCESS", "FAILURE"]
+        },
+        "returnPct": {
+          "type": "number"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["FREE", "PREMIUM"]
+        },
+        "rationale": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "publishedDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "closedDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "analystLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "symbol",
+        "companyName",
+        "exchange",
+        "sector",
+        "action",
+        "horizon",
+        "entryPrice",
+        "targetPrice",
+        "stopLoss",
+        "currentPrice",
+        "status",
+        "returnPct",
+        "tier",
+        "rationale",
+        "publishedDate",
+        "analystLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile for a Firebase-authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "Stock symbol saved by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9&\\-]+$"
+        },
+        "exchange": {
+          "type": "string",
+          "enum": ["NSE", "BSE"]
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["symbol", "exchange", "addedAt"]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Verified premium subscription receipt record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["PRO_MONTHLY", "PRO_ANNUAL"]
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "paymentId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "EXPIRED"]
+        },
+        "validUntil": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "plan", "amountInr", "orderId", "paymentId", "status", "validUntil", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin UID registry documents."
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/Recommendation" },
+      "description": "Daily NSE/BSE stock recommendations and closed historical track record."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated per owner."
+    },
+    "/users/{userId}/watchlist/{symbol}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Per-user saved Indian equity watchlist."
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRecord" },
+      "description": "Verified subscription receipts visible only to the owning user or admin."
+    }
+  }
+}

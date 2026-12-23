@@ -1,0 +1,6 @@
+{
+  "name": "babafintek.com",
+  "description": "Institutional-grade daily Indian stock market recommendations (NSE & BSE) with verified success/failure track record, dual-admin research desk, Google and User ID sign-in, and premium subscriptions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,214 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSymbolId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 20 && id.matches('^[A-Z0-9&\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'avinashbarai@gmail.com' ||
+        request.auth.token.email == 'gudi.praveen@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints
+    function isValidRecommendation(data) {
+      return data.keys().hasAll([
+          'symbol', 'companyName', 'exchange', 'sector', 'action', 'horizon',
+          'entryPrice', 'targetPrice', 'stopLoss', 'currentPrice', 'status',
+          'returnPct', 'tier', 'rationale', 'publishedDate', 'analystLabel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'symbol', 'companyName', 'exchange', 'sector', 'action', 'horizon',
+          'entryPrice', 'targetPrice', 'stopLoss', 'currentPrice', 'status',
+          'returnPct', 'tier', 'rationale', 'publishedDate', 'closedDate',
+          'analystLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 20 && data.symbol.matches('^[A-Z0-9&\\-]+$')
+        && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 100
+        && data.exchange in ['NSE', 'BSE']
+        && data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 40
+        && data.action in ['BUY', 'SELL']
+        && data.horizon in ['INTRADAY', 'SWING', 'POSITIONAL']
+        && data.entryPrice is number && data.entryPrice > 0
+        && data.targetPrice is number && data.targetPrice > 0
+        && data.stopLoss is number && data.stopLoss > 0
+        && data.currentPrice is number && data.currentPrice > 0
+        && data.status in ['ACTIVE', 'SUCCESS', 'FAILURE']
+        && data.returnPct is number && data.returnPct >= -100 && data.returnPct <= 1000
+        && data.tier in ['FREE', 'PREMIUM']
+        && data.rationale is string && data.rationale.size() <= 600
+        && data.publishedDate is string && data.publishedDate.size() == 10 && data.publishedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (!('closedDate' in data) || (data.closedDate is string && data.closedDate.size() <= 10))
+        && data.analystLabel is string && data.analystLabel.size() >= 1 && data.analystLabel.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() <= 120
+        && data.role == 'USER'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data, symbol) {
+      return data.keys().hasAll(['symbol', 'exchange', 'addedAt'])
+        && data.keys().hasOnly(['symbol', 'exchange', 'addedAt'])
+        && data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 20 && data.symbol.matches('^[A-Z0-9&\\-]+$')
+        && data.symbol == symbol
+        && data.exchange in ['NSE', 'BSE']
+        && data.addedAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['userId', 'plan', 'amountInr', 'orderId', 'paymentId', 'status', 'validUntil', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'plan', 'amountInr', 'orderId', 'paymentId', 'status', 'validUntil', 'createdAt'])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.plan in ['PRO_MONTHLY', 'PRO_ANNUAL']
+        && data.amountInr is number && data.amountInr > 0
+        && data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 80
+        && data.paymentId is string && data.paymentId.size() >= 1 && data.paymentId.size() <= 80
+        && data.status in ['ACTIVE', 'EXPIRED']
+        && data.validUntil is string && data.validUntil.size() >= 8 && data.validUntil.size() <= 32
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Admin Registry (Read-own only; managed server-side/console)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // 2. Stock Recommendations (Public FREE/closed history; ADMIN writes)
+    match /recommendations/{recId} {
+      allow get: if isValidId(recId) && (
+        existing().tier == 'FREE' ||
+        existing().status in ['SUCCESS', 'FAILURE'] ||
+        isAdmin()
+      );
+      allow list: if (
+        resource.data.tier == 'FREE' ||
+        resource.data.status in ['SUCCESS', 'FAILURE'] ||
+        isAdmin()
+      );
+      allow create: if isAdmin()
+        && isValidId(recId)
+        && isValidRecommendation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(recId)
+        && isValidRecommendation(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'exchange', 'sector', 'action', 'horizon',
+          'entryPrice', 'targetPrice', 'stopLoss', 'currentPrice', 'status',
+          'returnPct', 'tier', 'rationale', 'publishedDate', 'closedDate',
+          'analystLabel', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(recId);
+    }
+
+    // 3. Private User Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (
+          (isOwner(userId)
+            && incoming().uid == existing().uid
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // 4. Per-user Watchlist Subcollection
+      match /watchlist/{symbol} {
+        allow get: if isValidId(userId) && isValidSymbolId(symbol) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isEmailVerified()
+          && isValidId(userId)
+          && isValidSymbolId(symbol)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidWatchlistItem(incoming(), symbol)
+          && incoming().addedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidSymbolId(symbol) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 5. Subscription Receipts (Owner read-only; Admin write-only)
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if isAdmin()
+        && isValidId(subscriptionId)
+        && isValidSubscription(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(subscriptionId)
+        && isValidSubscription(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'validUntil']);
+      allow delete: if isAdmin() && isValidId(subscriptionId);
+    }
+  }
+}
